@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kozmik Macera Oyunu</title>
+    <style>
+        body { margin: 0; background: #050520; color: white; font-family: 'Segoe UI', sans-serif; overflow: hidden; text-align: center; }
+        canvas { display: block; background: radial-gradient(circle, #1b2735 0%, #090a0f 100%); margin: 0 auto; border-bottom: 5px solid #444; }
+        .ui { padding: 15px; display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
+        button { padding: 10px 20px; border: none; border-radius: 20px; cursor: pointer; font-weight: bold; transition: 0.3s; }
+        .btn-earth { background: #2ecc71; }
+        .btn-moon { background: #bdc3c7; }
+        .btn-jupiter { background: #e67e22; }
+        .btn-ask { background: #f1c40f; color: #000; width: 80%; margin-top: 10px; font-size: 1.1rem; }
+        #info { font-size: 1.2rem; margin: 10px; height: 30px; color: #00d4ff; }
+        .kask-container { position: absolute; top: 10px; right: 10px; width: 60px; height: 60px; border: 2px solid #fff; border-radius: 50%; overflow: hidden; background: #000; }
+        video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+    </style>
+</head>
+<body>
+
+    <div id="info">Dünya'dasın: Yerçekimi Normal</div>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <div class="ui">
+        <button class="btn-earth" onclick="setPlanet('Dünya', 0.5, '#2ecc71')">Dünya</button>
+        <button class="btn-moon" onclick="setPlanet('Ay', 0.08, '#bdc3c7')">Ay</button>
+        <button class="btn-jupiter" onclick="setPlanet('Jüpiter', 1.5, '#e67e22')">Jüpiter</button>
+        <button class="btn-ask" onclick="askQuestion()">Yıldız Sorusunu Dinle! ✨</button>
+    </div>
+
+    <div class="kask-container">
+        <video id="camera" autoplay playsinline></video>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const info = document.getElementById('info');
+
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight * 0.5;
+
+        let gravity = 0.5;
+        let planetColor = '#2ecc71';
+        let y = canvas.height - 50;
+        let dy = 0;
+        let isJumping = false;
+
+        function setPlanet(name, g, color) {
+            gravity = g;
+            planetColor = color;
+            info.innerText = `${name}'dasın: Yerçekimi ${g > 0.5 ? 'Çok Güçlü!' : g < 0.5 ? 'Çok Hafif!' : 'Normal'}`;
+        }
+
+        function askQuestion() {
+            const sorular = [
+                "Sence neden Ay geceleri parlıyor?",
+                "Mars neden kırmızı renktedir?",
+                "En büyük gezegen hangisidir?",
+                "Satürn'ün halkaları sence neyden yapılmıştır?"
+            ];
+            const soru = sorular[Math.floor(Math.random() * sorular.length)];
+            const msg = new SpeechSynthesisUtterance(soru);
+            msg.lang = 'tr-TR';
+            window.speechSynthesis.speak(msg);
+            alert("Soru: " + soru);
+        }
+
+        async function startCamera() {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+                document.getElementById('camera').srcObject = stream;
+            } catch (err) {
+                console.log("Kamera açılmadı");
+            }
+        }
+        startCamera();
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            ctx.beginPath();
+            ctx.arc(canvas.width / 2, y, 25, 0, Math.PI * 2);
+            ctx.fillStyle = "white";
+            ctx.fill();
+            ctx.strokeStyle = planetColor;
+            ctx.lineWidth = 4;
+            ctx.stroke();
+            ctx.closePath();
+
+            ctx.beginPath();
+            ctx.arc(canvas.width / 2 + 10, y - 5, 10, 0, Math.PI * 2);
+            ctx.fillStyle = "#333";
+            ctx.fill();
+            ctx.closePath();
+
+            y += dy;
+            if (y + 25 < canvas.height) {
+                dy += gravity;
+            } else {
+                y = canvas.height - 25;
+                dy = 0;
+                isJumping = false;
+            }
+        }
+
+        window.addEventListener('mousedown', () => {
+            if (!isJumping) {
+                dy = gravity * -25;
+                isJumping = true;
+            }
+        });
+
+        setInterval(draw, 1000 / 60);
+    </script>
+</body>
+</html>
