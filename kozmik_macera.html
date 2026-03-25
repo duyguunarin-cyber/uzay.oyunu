@@ -5,116 +5,385 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Kozmik Macera Oyunu</title>
     <style>
-        body { margin: 0; background: #050520; color: white; font-family: 'Segoe UI', sans-serif; overflow: hidden; text-align: center; }
-        canvas { display: block; background: radial-gradient(circle, #1b2735 0%, #090a0f 100%); margin: 0 auto; border-bottom: 5px solid #444; }
-        .ui { padding: 15px; display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
-        button { padding: 10px 20px; border: none; border-radius: 20px; cursor: pointer; font-weight: bold; transition: 0.3s; }
-        .btn-earth { background: #2ecc71; }
-        .btn-moon { background: #bdc3c7; }
-        .btn-jupiter { background: #e67e22; }
-        .btn-ask { background: #f1c40f; color: #000; width: 80%; margin-top: 10px; font-size: 1.1rem; }
-        #info { font-size: 1.2rem; margin: 10px; height: 30px; color: #00d4ff; }
-        .kask-container { position: absolute; top: 10px; right: 10px; width: 60px; height: 60px; border: 2px solid #fff; border-radius: 50%; overflow: hidden; background: #000; }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { background: #050520; color: white; font-family: 'Segoe UI', sans-serif; text-align: center; overflow-x: hidden; }
+        canvas { display: block; background: radial-gradient(circle, #1b2735 0%, #090a0f 100%); margin: 0 auto; border-bottom: 3px solid #333; }
+
+        #info { font-size: 1.1rem; padding: 10px; color: #00d4ff; }
+
+        .ui { padding: 10px; display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
+        button { padding: 10px 18px; border: none; border-radius: 20px; cursor: pointer; font-weight: bold; font-size: 0.9rem; transition: 0.2s; }
+        button:hover { opacity: 0.85; transform: scale(1.05); }
+        .btn-earth   { background: #2ecc71; color: #fff; }
+        .btn-moon    { background: #bdc3c7; color: #333; }
+        .btn-jupiter { background: #e67e22; color: #fff; }
+        .btn-ask     { background: #f1c40f; color: #000; width: 90%; margin-top: 6px; font-size: 1rem; }
+
+        #scoreboard { display: flex; justify-content: center; gap: 24px; padding: 8px; font-size: 0.95rem; color: #ccc; }
+        #scoreboard b { color: #f1c40f; font-size: 1.1rem; }
+
+        #quiz-panel {
+            display: none;
+            background: rgba(255,255,255,0.07);
+            border: 1px solid rgba(255,255,255,0.15);
+            border-radius: 16px;
+            margin: 10px auto;
+            padding: 16px;
+            max-width: 480px;
+            width: 92%;
+        }
+
+        #quiz-question { font-size: 1rem; color: #f1c40f; margin-bottom: 12px; line-height: 1.5; }
+
+        .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+        .choice-btn {
+            background: rgba(255,255,255,0.1);
+            color: #fff;
+            border: 1px solid rgba(255,255,255,0.2);
+            border-radius: 10px;
+            padding: 10px 8px;
+            font-size: 0.88rem;
+            cursor: pointer;
+            transition: 0.2s;
+            width: 100%;
+        }
+        .choice-btn:hover:not(:disabled) { background: rgba(255,255,255,0.22); }
+        .choice-btn.correct  { background: #27ae60 !important; border-color: #2ecc71; }
+        .choice-btn.wrong    { background: #c0392b !important; border-color: #e74c3c; }
+        .choice-btn:disabled { cursor: default; }
+
+        #mic-btn {
+            background: #9b59b6;
+            color: #fff;
+            border: none;
+            border-radius: 20px;
+            padding: 10px 20px;
+            font-size: 0.95rem;
+            cursor: pointer;
+            margin-bottom: 8px;
+            transition: 0.2s;
+        }
+        #mic-btn.listening { background: #e74c3c; animation: pulse 1s infinite; }
+        @keyframes pulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.06)} }
+
+        #mic-status { font-size: 0.85rem; color: #aaa; margin-bottom: 6px; min-height: 20px; }
+        #quiz-feedback { font-size: 1.2rem; font-weight: bold; min-height: 28px; margin-top: 4px; }
+
+        .kask-container { position: fixed; top: 10px; right: 10px; width: 56px; height: 56px; border: 2px solid #fff; border-radius: 50%; overflow: hidden; background: #000; }
         video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
     </style>
 </head>
 <body>
 
-    <div id="info">Dünya'dasın: Yerçekimi Normal</div>
+<div id="info">Dünya'dasın: Yerçekimi Normal</div>
+<canvas id="gameCanvas"></canvas>
 
-    <canvas id="gameCanvas"></canvas>
+<div id="scoreboard">
+    Doğru: <b id="score-correct">0</b>
+    &nbsp;|&nbsp;
+    Yanlış: <b id="score-wrong">0</b>
+    &nbsp;|&nbsp;
+    Toplam: <b id="score-total">0</b>
+</div>
 
-    <div class="ui">
-        <button class="btn-earth" onclick="setPlanet('Dünya', 0.5, '#2ecc71')">Dünya</button>
-        <button class="btn-moon" onclick="setPlanet('Ay', 0.08, '#bdc3c7')">Ay</button>
-        <button class="btn-jupiter" onclick="setPlanet('Jüpiter', 1.5, '#e67e22')">Jüpiter</button>
-        <button class="btn-ask" onclick="askQuestion()">Yıldız Sorusunu Dinle! ✨</button>
-    </div>
+<div class="ui">
+    <button class="btn-earth"   onclick="setPlanet('Dünya',   0.5,  '#2ecc71')">🌍 Dünya</button>
+    <button class="btn-moon"    onclick="setPlanet('Ay',      0.08, '#bdc3c7')">🌙 Ay</button>
+    <button class="btn-jupiter" onclick="setPlanet('Jüpiter', 1.5,  '#e67e22')">🪐 Jüpiter</button>
+    <button class="btn-ask"     onclick="askQuestion()">✨ Yıldız Sorusunu Dinle!</button>
+</div>
 
-    <div class="kask-container">
-        <video id="camera" autoplay playsinline></video>
-    </div>
+<div id="quiz-panel">
+    <div id="quiz-question"></div>
+    <div class="choices" id="choices"></div>
+    <button id="mic-btn" onclick="startListening()">🎤 Sesli Cevapla</button>
+    <div id="mic-status"></div>
+    <div id="quiz-feedback"></div>
+</div>
 
-    <script>
-        const canvas = document.getElementById('gameCanvas');
-        const ctx = canvas.getContext('2d');
-        const info = document.getElementById('info');
+<div class="kask-container">
+    <video id="camera" autoplay playsinline></video>
+</div>
 
-        canvas.width = window.innerWidth;
-        canvas.height = window.innerHeight * 0.5;
+<script>
+// ── CANVAS SETUP ─────────────────────────────────────────────────────
+const canvas = document.getElementById('gameCanvas');
+const ctx    = canvas.getContext('2d');
+canvas.width  = window.innerWidth;
+canvas.height = window.innerHeight * 0.45;
 
-        let gravity = 0.5;
-        let planetColor = '#2ecc71';
-        let y = canvas.height - 50;
-        let dy = 0;
-        let isJumping = false;
+// ── GAME STATE ────────────────────────────────────────────────────────
+let gravity     = 0.5;
+let planetColor = '#2ecc71';
+let y           = canvas.height - 50;
+let dy          = 0;
+let isJumping   = false;
 
-        function setPlanet(name, g, color) {
-            gravity = g;
-            planetColor = color;
-            info.innerText = `${name}'dasın: Yerçekimi ${g > 0.5 ? 'Çok Güçlü!' : g < 0.5 ? 'Çok Hafif!' : 'Normal'}`;
+// ── SCORES ────────────────────────────────────────────────────────────
+let correct = 0, wrong = 0;
+
+function updateScore() {
+    document.getElementById('score-correct').textContent = correct;
+    document.getElementById('score-wrong').textContent   = wrong;
+    document.getElementById('score-total').textContent   = correct + wrong;
+}
+
+// ── PLANET ───────────────────────────────────────────────────────────
+function setPlanet(name, g, color) {
+    gravity     = g;
+    planetColor = color;
+    document.getElementById('info').innerText =
+        name + "'dasın: Yerçekimi " + (g > 0.5 ? 'Çok Güçlü!' : g < 0.5 ? 'Çok Hafif!' : 'Normal');
+}
+
+// ── SORULAR ───────────────────────────────────────────────────────────
+const sorular = [
+    {
+        soru: "Neden Ay geceleri parlıyor?",
+        secenekler: ["Kendi ışığı var", "Güneş ışığını yansıtır", "Ateşten yapılmış", "Yıldızlardan ışık alır"],
+        dogru: 1,
+        anahtarKelimeler: ["güneş", "yansıt", "yansıtır", "güneşten"]
+    },
+    {
+        soru: "Mars neden kırmızı renktedir?",
+        secenekler: ["Yanardağ lavı", "Demir oksit (pas)", "Kırmızı kaya", "Güneş ışığı"],
+        dogru: 1,
+        anahtarKelimeler: ["demir", "pas", "oksit", "demir oksit"]
+    },
+    {
+        soru: "Güneş sistemindeki en büyük gezegen hangisidir?",
+        secenekler: ["Satürn", "Dünya", "Jüpiter", "Neptün"],
+        dogru: 2,
+        anahtarKelimeler: ["jüpiter", "jupıter"]
+    },
+    {
+        soru: "Satürn'ün halkaları neyden yapılmıştır?",
+        secenekler: ["Bulut ve gaz", "Buz ve kaya parçaları", "Metal", "Su"],
+        dogru: 1,
+        anahtarKelimeler: ["buz", "kaya", "buz ve kaya", "taş"]
+    },
+    {
+        soru: "Güneş'e en yakın gezegen hangisidir?",
+        secenekler: ["Venüs", "Dünya", "Merkür", "Mars"],
+        dogru: 2,
+        anahtarKelimeler: ["merkür", "merkur"]
+    },
+    {
+        soru: "Uzayda ses duyulabilir mi?",
+        secenekler: ["Evet, net duyulur", "Hayır, duyulmaz", "Sadece bağırınca", "Sadece roketle"],
+        dogru: 1,
+        anahtarKelimeler: ["hayır", "duyulmaz", "duyulmuyor", "yok"]
+    }
+];
+
+let mevcutSoru = null;
+let cevaplandiMi = false;
+
+function askQuestion() {
+    mevcutSoru   = sorular[Math.floor(Math.random() * sorular.length)];
+    cevaplandiMi = false;
+
+    // Sesli oku
+    const msg  = new SpeechSynthesisUtterance(mevcutSoru.soru);
+    msg.lang   = 'tr-TR';
+    msg.rate   = 0.9;
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(msg);
+
+    // Panel
+    document.getElementById('quiz-question').textContent = '❓ ' + mevcutSoru.soru;
+    document.getElementById('quiz-feedback').textContent = '';
+    document.getElementById('mic-status').textContent    = '';
+    document.getElementById('mic-btn').classList.remove('listening');
+    document.getElementById('mic-btn').textContent       = '🎤 Sesli Cevapla';
+
+    // Seçenekler
+    const choicesDiv = document.getElementById('choices');
+    choicesDiv.innerHTML = '';
+    mevcutSoru.secenekler.forEach((s, i) => {
+        const btn = document.createElement('button');
+        btn.className   = 'choice-btn';
+        btn.textContent = ['A', 'B', 'C', 'D'][i] + ') ' + s;
+        btn.onclick     = () => checkAnswer(i);
+        choicesDiv.appendChild(btn);
+    });
+
+    document.getElementById('quiz-panel').style.display = 'block';
+}
+
+// ── CEVAP KONTROL ─────────────────────────────────────────────────────
+function checkAnswer(secilen) {
+    if (cevaplandiMi) return;
+    cevaplandiMi = true;
+
+    const buttons  = document.querySelectorAll('.choice-btn');
+    const feedback = document.getElementById('quiz-feedback');
+
+    buttons.forEach(b => b.disabled = true);
+    buttons[mevcutSoru.dogru].classList.add('correct');
+
+    if (secilen === mevcutSoru.dogru) {
+        correct++;
+        feedback.textContent = '✅ Doğru! Harika!';
+        feedback.style.color = '#2ecc71';
+        speak('Doğru! Harika!');
+    } else {
+        wrong++;
+        buttons[secilen].classList.add('wrong');
+        feedback.textContent = '❌ Yanlış! Doğru cevap: ' + mevcutSoru.secenekler[mevcutSoru.dogru];
+        feedback.style.color = '#e74c3c';
+        speak('Yanlış! Doğru cevap: ' + mevcutSoru.secenekler[mevcutSoru.dogru]);
+    }
+
+    updateScore();
+}
+
+// ── SESLİ CEVAP (SPEECH RECOGNITION) ─────────────────────────────────
+let recognition = null;
+
+function startListening() {
+    if (!mevcutSoru || cevaplandiMi) return;
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+        document.getElementById('mic-status').textContent = '⚠️ Tarayıcın sesli girişi desteklemiyor.';
+        return;
+    }
+
+    if (recognition) recognition.abort();
+
+    recognition = new SpeechRecognition();
+    recognition.lang        = 'tr-TR';
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 5;
+
+    const micBtn   = document.getElementById('mic-btn');
+    const micStatus = document.getElementById('mic-status');
+
+    micBtn.classList.add('listening');
+    micBtn.textContent  = '🔴 Dinleniyor...';
+    micStatus.textContent = 'Cevabını söyle...';
+
+    recognition.onresult = (event) => {
+        micBtn.classList.remove('listening');
+        micBtn.textContent = '🎤 Sesli Cevapla';
+
+        // Tüm alternatifleri dene
+        let algilamaMetni = '';
+        for (let i = 0; i < event.results[0].length; i++) {
+            algilamaMetni += event.results[0][i].transcript.toLowerCase() + ' ';
         }
 
-        function askQuestion() {
-            const sorular = [
-                "Sence neden Ay geceleri parlıyor?",
-                "Mars neden kırmızı renktedir?",
-                "En büyük gezegen hangisidir?",
-                "Satürn'ün halkaları sence neyden yapılmıştır?"
-            ];
-            const soru = sorular[Math.floor(Math.random() * sorular.length)];
-            const msg = new SpeechSynthesisUtterance(soru);
-            msg.lang = 'tr-TR';
-            window.speechSynthesis.speak(msg);
-            alert("Soru: " + soru);
-        }
+        micStatus.textContent = '🗣️ Duyduğum: "' + algilamaMetni.trim() + '"';
 
-        async function startCamera() {
-            try {
-                const stream = await navigator.mediaDevices.getUserMedia({ video: true });
-                document.getElementById('camera').srcObject = stream;
-            } catch (err) {
-                console.log("Kamera açılmadı");
-            }
-        }
-        startCamera();
+        // Anahtar kelime eşleştirme
+        const eslesen = mevcutSoru.anahtarKelimeler.some(k =>
+            algilamaMetni.includes(k.toLowerCase())
+        );
 
-        function draw() {
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
+        // Şık harfi eşleştirme (a, b, c, d)
+        const sikHarfleri = ['a', 'b', 'c', 'd'];
+        const sikEslesen  = sikHarfleri.findIndex(h => algilamaMetni.trim().startsWith(h));
 
-            ctx.beginPath();
-            ctx.arc(canvas.width / 2, y, 25, 0, Math.PI * 2);
-            ctx.fillStyle = "white";
-            ctx.fill();
-            ctx.strokeStyle = planetColor;
-            ctx.lineWidth = 4;
-            ctx.stroke();
-            ctx.closePath();
+        if (eslesen) {
+            checkAnswer(mevcutSoru.dogru); // doğru cevabın indexi
+        } else if (sikEslesen !== -1) {
+            checkAnswer(sikEslesen);
+        } else {
+            // Seçenek metni eşleştirme
+            let enIyiEslesme = -1;
+            mevcutSoru.secenekler.forEach((s, i) => {
+                if (algilamaMetni.includes(s.toLowerCase())) enIyiEslesme = i;
+            });
 
-            ctx.beginPath();
-            ctx.arc(canvas.width / 2 + 10, y - 5, 10, 0, Math.PI * 2);
-            ctx.fillStyle = "#333";
-            ctx.fill();
-            ctx.closePath();
-
-            y += dy;
-            if (y + 25 < canvas.height) {
-                dy += gravity;
+            if (enIyiEslesme !== -1) {
+                checkAnswer(enIyiEslesme);
             } else {
-                y = canvas.height - 25;
-                dy = 0;
-                isJumping = false;
+                micStatus.textContent = '🎤 Anlamadım, tekrar söyle veya butona tıkla.';
+                cevaplandiMi = false;
+                micBtn.textContent = '🎤 Tekrar Dene';
             }
         }
+    };
 
-        window.addEventListener('mousedown', () => {
-            if (!isJumping) {
-                dy = gravity * -25;
-                isJumping = true;
-            }
-        });
+    recognition.onerror = (e) => {
+        micBtn.classList.remove('listening');
+        micBtn.textContent    = '🎤 Sesli Cevapla';
+        micStatus.textContent = '⚠️ Ses algılanamadı, tekrar dene.';
+    };
 
-        setInterval(draw, 1000 / 60);
-    </script>
+    recognition.onend = () => {
+        micBtn.classList.remove('listening');
+        if (!cevaplandiMi) micBtn.textContent = '🎤 Tekrar Dene';
+    };
+
+    recognition.start();
+}
+
+function speak(text) {
+    const msg = new SpeechSynthesisUtterance(text);
+    msg.lang  = 'tr-TR';
+    msg.rate  = 0.95;
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(msg);
+}
+
+// ── OYUN DÖNGÜSÜ ──────────────────────────────────────────────────────
+function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // Astronot gövdesi
+    ctx.beginPath();
+    ctx.arc(canvas.width / 2, y, 25, 0, Math.PI * 2);
+    ctx.fillStyle   = 'white';
+    ctx.fill();
+    ctx.strokeStyle = planetColor;
+    ctx.lineWidth   = 4;
+    ctx.stroke();
+    ctx.closePath();
+
+    // Kask camı
+    ctx.beginPath();
+    ctx.arc(canvas.width / 2 + 10, y - 5, 10, 0, Math.PI * 2);
+    ctx.fillStyle = '#333';
+    ctx.fill();
+    ctx.closePath();
+
+    // Yerçekimi fiziği
+    y += dy;
+    if (y + 25 < canvas.height) {
+        dy += gravity;
+    } else {
+        y         = canvas.height - 25;
+        dy        = 0;
+        isJumping = false;
+    }
+}
+
+window.addEventListener('mousedown', () => {
+    if (!isJumping) {
+        dy        = gravity * -25;
+        isJumping = true;
+    }
+});
+
+window.addEventListener('touchstart', () => {
+    if (!isJumping) {
+        dy        = gravity * -25;
+        isJumping = true;
+    }
+});
+
+setInterval(draw, 1000 / 60);
+
+// ── KAMERA ────────────────────────────────────────────────────────────
+async function startCamera() {
+    try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+        document.getElementById('camera').srcObject = stream;
+    } catch (e) { console.log('Kamera açılmadı'); }
+}
+startCamera();
+</script>
 </body>
 </html>
